@@ -3482,6 +3482,9 @@ unsafe extern "C" {
  HTTP filter scheduler. The scheduler is used to dispatch HTTP filter operations from any thread
  including the ones managed by the module.
 
+ This must only be called on the worker thread that processes the request, i.e. from within the
+ HTTP filter callbacks. Only the returned scheduler can be used from any thread.
+
  @param filter_envoy_ptr is the pointer to the DynamicModuleHttpFilter object of the
  corresponding HTTP filter.
  @return envoy_dynamic_module_type_http_filter_scheduler_module_ptr is the pointer to the
@@ -3534,6 +3537,9 @@ unsafe extern "C" {
  a new HTTP filter configuration scheduler. The scheduler is used to dispatch HTTP filter
  configuration operations to the main thread from any thread including the ones managed by the
  module.
+
+ This must only be called on the main thread, e.g. during the filter config creation or from the
+ main thread hooks. Only the returned scheduler can be used from any thread.
 
  @param filter_config_envoy_ptr is the pointer to the DynamicModuleHttpFilterConfig object.
  @return envoy_dynamic_module_type_http_filter_config_scheduler_module_ptr is the pointer to the
@@ -6283,6 +6289,9 @@ unsafe extern "C" {
  new network filter scheduler. The scheduler is used to dispatch network filter operations from
  any thread including the ones managed by the module.
 
+ This must only be called on the worker thread that processes the connection, i.e. from within
+ the network filter callbacks. Only the returned scheduler can be used from any thread.
+
  @param filter_envoy_ptr is the pointer to the DynamicModuleNetworkFilter object of the
  corresponding network filter.
  @return envoy_dynamic_module_type_network_filter_scheduler_module_ptr is the pointer to the
@@ -6336,6 +6345,9 @@ unsafe extern "C" {
  create a new network filter configuration scheduler. The scheduler is used to dispatch network
  filter configuration operations to the main thread from any thread including the ones managed by
  the module.
+
+ This must only be called on the main thread, e.g. during the filter config creation or from the
+ main thread hooks. Only the returned scheduler can be used from any thread.
 
  @param filter_config_envoy_ptr is the pointer to the DynamicModuleNetworkFilterConfig object.
  @return envoy_dynamic_module_type_network_filter_config_scheduler_module_ptr is the pointer to
@@ -7729,6 +7741,9 @@ unsafe extern "C" {
  new listener filter scheduler. The scheduler is used to dispatch listener filter operations from
  any thread including the ones managed by the module.
 
+ This must only be called on the worker thread that processes the connection, i.e. from within
+ the listener filter callbacks. Only the returned scheduler can be used from any thread.
+
  @param filter_envoy_ptr is the pointer to the DynamicModuleListenerFilter object of the
  corresponding listener filter.
  @return envoy_dynamic_module_type_listener_filter_scheduler_module_ptr is the pointer to the
@@ -7782,6 +7797,9 @@ unsafe extern "C" {
  create a new listener filter configuration scheduler. The scheduler is used to dispatch listener
  filter configuration operations to the main thread from any thread including the ones managed by
  the module.
+
+ This must only be called on the main thread, e.g. during the filter config creation or from the
+ main thread hooks. Only the returned scheduler can be used from any thread.
 
  @param filter_config_envoy_ptr is the pointer to the DynamicModuleListenerFilterConfig object.
  @return envoy_dynamic_module_type_listener_filter_config_scheduler_module_ptr is the pointer to
@@ -10572,6 +10590,9 @@ unsafe extern "C" {
  bootstrap extension configuration operations to the main thread from any thread including the
  ones managed by the module.
 
+ This must only be called on the main thread, e.g. during the bootstrap extension config creation
+ or from the main thread hooks. Only the returned scheduler can be used from any thread.
+
  @param extension_config_envoy_ptr is the pointer to the DynamicModuleBootstrapExtensionConfig
  object.
  @return envoy_dynamic_module_type_bootstrap_extension_config_scheduler_module_ptr is the pointer
@@ -13051,6 +13072,9 @@ unsafe extern "C" {
 unsafe extern "C" {
     /** envoy_dynamic_module_callback_cluster_scheduler_new creates a new scheduler for the given
  cluster. The scheduler allows the module to dispatch events to the main thread from any thread.
+
+ This must only be called on the main thread, e.g. during the cluster creation or from the main
+ thread hooks. Only the returned scheduler can be used from any thread.
 
  @param cluster_envoy_ptr is the pointer to the Envoy cluster.
  @return envoy_dynamic_module_type_cluster_scheduler_module_ptr is the pointer to the scheduler.
@@ -15652,9 +15676,8 @@ unsafe extern "C" {
     /** envoy_dynamic_module_on_tls_certificate_selector_config_destroy is called when the certificate
  selector configuration is destroyed in Envoy, after every selector created from it is destroyed.
  The module should release any resources associated with the in-module configuration. This may
- run on a worker thread when a connection outlives the TLS context, or on a thread that calls
- envoy_dynamic_module_callback_tls_certificate_selector_config_scheduler_commit, so it must not
- assume the main thread.
+ run on a worker thread when a connection outlives the TLS context, so it must not assume the main
+ thread.
 
  @param config_module_ptr is the pointer to the in-module certificate selector configuration being
  destroyed.*/
@@ -16076,6 +16099,9 @@ unsafe extern "C" {
  selector configuration on the main thread from any thread, including the ones managed by the
  module.
 
+ This must only be called on the main thread, e.g. during the certificate selector config creation
+ or from the main thread hooks. Only the returned scheduler can be used from any thread.
+
  @param config_envoy_ptr is the pointer to the DynamicModuleTlsCertificateSelectorConfig object.
  @return a pointer to the created scheduler.
 
@@ -16456,6 +16482,16 @@ unsafe extern "C" {
  instance is being destroyed. The module should release any resources associated with the
  bridge instance.
 
+ After this hook returns, Envoy closes the bridge's upstream connection if it is still open, so no
+ other request reuses it, unless the module enabled its reuse with
+ envoy_dynamic_module_callback_upstream_http_tcp_bridge_enable_upstream_connection_reuse and
+ Envoy can hand the connection on, as that callback describes. When data the module sent is still
+ queued as the request ends, Envoy first waits for the socket to take it, for as long as each
+ write makes progress within one second, and otherwise tries to reset the connection, so the
+ upstream does not mistake a cut request for a whole one. A reset of the request tries to reset
+ the connection at once, and a close Envoy makes for another reason, such as when it shuts down
+ or the host fails its health check, ends the wait with a plain close.
+
  @param bridge_module_ptr is a pointer to the in-module per-request bridge instance.*/
     pub fn envoy_dynamic_module_on_upstream_http_tcp_bridge_destroy(
         bridge_module_ptr: envoy_dynamic_module_type_upstream_http_tcp_bridge_module_ptr,
@@ -16575,7 +16611,8 @@ unsafe extern "C" {
 #[cfg_attr(envoy_dynamic_module_dll, link(name = "envoy", kind = "raw-dylib"))]
 unsafe extern "C" {
     /** envoy_dynamic_module_callback_upstream_http_tcp_bridge_send_upstream_data is called by the
- module to send transformed data to the TCP upstream connection.
+ module to send transformed data to the TCP upstream connection. Envoy drops data the module
+ sends after it ended its upstream data.
 
  @param bridge_envoy_ptr is the pointer to the HttpTcpBridge object.
  @param data is the data to send, owned by the module. Envoy copies the data.
@@ -16650,6 +16687,28 @@ unsafe extern "C" {
         bridge_envoy_ptr: envoy_dynamic_module_type_upstream_http_tcp_bridge_envoy_ptr,
         trailers_vector: *mut envoy_dynamic_module_type_module_http_header,
         trailers_vector_size: usize,
+    );
+}
+#[cfg_attr(envoy_dynamic_module_dll, link(name = "envoy", kind = "raw-dylib"))]
+unsafe extern "C" {
+    /** envoy_dynamic_module_callback_upstream_http_tcp_bridge_enable_upstream_connection_reuse is called
+ by the module to let the bridge's upstream connection serve another request to the same host
+ after this request ends. Envoy otherwise closes the connection when the bridge is destroyed,
+ since only the module knows where its protocol's exchange ends. The module must call this only
+ once the upstream has sent its whole reply to this request and will send nothing more for it,
+ since any later bytes reach whichever request uses the connection next. Reuse is best effort, so
+ Envoy may still close the connection when it cannot hand it on intact. Examples are a request
+ that has not reached the module in full, a connection the module or the upstream half-closed,
+ paused reads, a write buffer that has not drained since it went over its high watermark, data
+ the module sent that the socket has not taken yet, and a reset of the request, which includes a
+ response that ends before the request does. The next request to use the connection can come
+ from any downstream client or another user of the same TCP connection pool, and it inherits
+ whatever state this exchange left at the upstream. Its bridge cannot tell that the connection
+ was used before. Calling this again has no further effect, and the module cannot revoke it.
+
+ @param bridge_envoy_ptr is the pointer to the HttpTcpBridge object.*/
+    pub fn envoy_dynamic_module_callback_upstream_http_tcp_bridge_enable_upstream_connection_reuse(
+        bridge_envoy_ptr: envoy_dynamic_module_type_upstream_http_tcp_bridge_envoy_ptr,
     );
 }
 /** envoy_dynamic_module_type_tracer_config_envoy_ptr is a pointer to the
@@ -18728,6 +18787,9 @@ unsafe extern "C" {
  configuration scheduler. The scheduler dispatches events to the stats sink configuration on the
  main thread from any thread, including the ones managed by the module.
 
+ This must only be called on the main thread, e.g. during the stats sink config creation or from
+ the main thread hooks. Only the returned scheduler can be used from any thread.
+
  @param config_envoy_ptr is the pointer to the DynamicModuleStatsSinkConfig object in Envoy.
  @return a pointer to the created scheduler.
 
@@ -18896,8 +18958,10 @@ unsafe extern "C" {
  new health checker scheduler for a session. The scheduler is a thread-safe handle used to report
  a health check result back to the session on the main thread from any thread.
 
+ This must only be called on the main thread, e.g. during the session creation or from the main
+ thread hooks. Only the returned scheduler can be used from any thread.
+
  @param session_envoy_ptr is the pointer to the DynamicModuleActiveHealthCheckSession object.
-        This must be called on the main thread.
  @return envoy_dynamic_module_type_health_checker_scheduler_module_ptr is the pointer to the
          created scheduler.
 
@@ -21949,6 +22013,9 @@ unsafe extern "C" {
     /** envoy_dynamic_module_callback_resource_monitor_config_scheduler_new creates a new resource
  monitor configuration scheduler, which reports the outcome of a pending update from any thread,
  including the ones managed by the module.
+
+ This must only be called on the main thread, e.g. during the resource monitor config creation or
+ from the main thread hooks. Only the returned scheduler can be used from any thread.
 
  The caller must delete the scheduler with
  envoy_dynamic_module_callback_resource_monitor_config_scheduler_delete when it is no longer
