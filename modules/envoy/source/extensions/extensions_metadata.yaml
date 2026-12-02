@@ -972,6 +972,13 @@ envoy.filters.network.ext_proc:
   status: stable
   type_urls:
   - envoy.extensions.filters.network.ext_proc.v3.NetworkExternalProcessor
+envoy.filters.network.fault:
+  categories:
+  - envoy.filters.network
+  security_posture: robust_to_untrusted_downstream
+  status: wip
+  type_urls:
+  - envoy.extensions.filters.network.fault.v3.NetworkFault
 envoy.filters.network.reverse_tunnel:
   categories:
   - envoy.filters.network
@@ -1944,6 +1951,13 @@ envoy.upstream.local_address_selector.default_local_address_selector:
   status: alpha
   type_urls:
   - envoy.config.upstream.local_address_selector.v3.DefaultLocalAddressSelector
+envoy.upstream.local_address_selector.dynamic_modules:
+  categories:
+  - envoy.upstream.local_address_selector
+  security_posture: requires_trusted_downstream_and_upstream
+  status: alpha
+  type_urls:
+  - envoy.extensions.local_address_selectors.dynamic_modules.v3.DynamicModuleLocalAddressSelector
 envoy.upstream.local_address_selector.filter_state_override:
   categories:
   - envoy.upstream.local_address_selector
