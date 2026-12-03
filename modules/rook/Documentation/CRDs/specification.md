@@ -5462,6 +5462,8 @@ Supported values: aes, aes256k.</p>
 <td></td>
 </tr><tr><td><p>&#34;aes256k&#34;</p></td>
 <td></td>
+</tr><tr><td><p>&#34;Multiple&#34;</p></td>
+<td></td>
 </tr><tr><td><p>&#34;&#34;</p></td>
 <td></td>
 </tr></tbody>
@@ -5524,7 +5526,8 @@ CephxKeyType
 <td>
 <em>(Optional)</em>
 <p>KeyType identifies the CephX key type for the current generation&rsquo;s keys, if known.
-If unknown, the value will be empty.</p>
+If unknown, the value will be empty.
+If multiple types are found, &ldquo;Multiple&rdquo; is shown; this is generally an error.</p>
 </td>
 </tr>
 </tbody>
@@ -11056,6 +11059,58 @@ int64
 <p>ScrapeTimeoutSeconds determines the timeout of a prometheus scrape, in seconds. It must
 not be greater than the scrape interval, which defaults to 10s when unset. Defaults to the
 Prometheus global scrape timeout when unset.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>relabelings</code><br/>
+<em>
+<a href="https://pkg.go.dev/github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1#RelabelConfig">
+[]github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1.RelabelConfig
+</a>
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>Relabelings are target relabeling rules for the mgr and Ceph exporter ServiceMonitors.
+They are appended after Rook&rsquo;s own relabeling rules, so they can override labels that
+Rook sets, such as the cluster label. When relabeling cluster, keep the value unique per
+CephCluster if several CephClusters share a Prometheus or its alert rules, for example by
+including the namespace, because Rook&rsquo;s alert rules use cluster to tell CephClusters apart.
+prometheus-operator ignores a ServiceMonitor that carries a rule it rejects, so one invalid
+rule stops the scraping of both ServiceMonitors.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>metricRelabelings</code><br/>
+<em>
+<a href="https://pkg.go.dev/github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1#RelabelConfig">
+[]github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1.RelabelConfig
+</a>
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>MetricRelabelings are metric relabeling rules applied to the samples scraped by the mgr
+and Ceph exporter ServiceMonitors. As with Relabelings, one invalid rule stops the
+scraping of both ServiceMonitors.</p>
+</td>
+</tr>
+<tr>
+<td>
+<code>scrapeClass</code><br/>
+<em>
+string
+</em>
+</td>
+<td>
+<em>(Optional)</em>
+<p>ScrapeClass is the scrape class of the mgr and Ceph exporter ServiceMonitors. It must
+name a scrape class defined on every Prometheus resource that selects the ServiceMonitors;
+a Prometheus that does not define it ignores them. A scrape class&rsquo;s own relabeling rules
+run before Rook&rsquo;s, so they cannot change the cluster label. When unset, the Prometheus
+resource&rsquo;s default scrape class applies, if it defines one.</p>
 </td>
 </tr>
 <tr>
