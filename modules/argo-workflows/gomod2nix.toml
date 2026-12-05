@@ -202,9 +202,6 @@ schema = 3
   [mod."github.com/cenkalti/backoff/v4"]
     version = "v4.3.0"
     hash = "sha256-wfVjNZsGG1WoNC5aL+kdcy6QXPgZo4THAevZ1787md8="
-  [mod."github.com/cenkalti/backoff/v5"]
-    version = "v5.0.3"
-    hash = "sha256-bKq43PPD8RM6e7HePxHaO27traqm76bkvHcTVTQ+jeY="
   [mod."github.com/cenkalti/backoff/v7"]
     version = "v7.0.3"
     hash = "sha256-sM0llrONocNF4l69xZimw1E4k/Man6yDQBvlEsHVTDc="
@@ -227,8 +224,8 @@ schema = 3
     version = "v0.0.0-20260202195803-dba9d589def2"
     hash = "sha256-nCcna5Dwr8a+FgdSZt43VmoMds5U0FZta2vpJfdMOhs="
   [mod."github.com/colinmarc/hdfs/v2"]
-    version = "v2.7.0"
-    hash = "sha256-XR+p4dwy3iCETGrs2cXMv1OshjGxbQI8hfoTdtdv0Vk="
+    version = "v2.9.0"
+    hash = "sha256-r18dKLGWrfmK+G0EpRtglhX65gGeDVzlJKeRKPZRmgo="
   [mod."github.com/containerd/errdefs"]
     version = "v1.0.0"
     hash = "sha256-wMZGoeqvRhuovYCJx0Js4P3qFCNTZ/6Atea/kNYoPMI="
@@ -697,6 +694,9 @@ schema = 3
   [mod."github.com/pkg/browser"]
     version = "v0.0.0-20240102092130-5ac0b6a4141c"
     hash = "sha256-9iaSHHpcA1fXVF5f8RlKyo1DSoHx7eGXIC2/4LFaoBY="
+  [mod."github.com/pkg/errors"]
+    version = "v0.9.1"
+    hash = "sha256-mNfQtcrQmu3sNg/7IwiieKWOgFQOVVe2yXgKBpe/wZw="
   [mod."github.com/planetscale/vtprotobuf"]
     version = "v0.6.1-0.20240319094008-0393e58bdf10"
     hash = "sha256-L8dyNm+PCRDNADiIGKZqsPkCgB4xpLrosZjssrN+sUY="
@@ -890,8 +890,8 @@ schema = 3
     version = "v1.48.0"
     hash = "sha256-wZWlJZRWPY0+s3AxI9u+YKx4RcSehWMD+hlCLlmThdQ="
   [mod."go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp"]
-    version = "v1.47.0"
-    hash = "sha256-eMRVBc2PWsyX83ysN08H8Zlo+cD9rwQAS1t+DDO4Nu0="
+    version = "v1.48.0"
+    hash = "sha256-ZkRxxrst9Ao5qaubsvcVJlGPdY7zom7yXNqmMuSVQzI="
   [mod."go.opentelemetry.io/otel/exporters/otlp/otlptrace"]
     version = "v1.48.0"
     hash = "sha256-ldLUlTJWJ9psf3lXc8WD/6LyvFsMLi+f1mAPP5L2A40="
@@ -899,8 +899,8 @@ schema = 3
     version = "v1.48.0"
     hash = "sha256-bbpv/PdgcYtLdEZXtY4/MFb6UK2XOmeM1P3Gs/yCqAY="
   [mod."go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"]
-    version = "v1.47.0"
-    hash = "sha256-ufaKTLJEPrGJXhDL5SoZ6V/BDkV6LwiFq0Twmi5T048="
+    version = "v1.48.0"
+    hash = "sha256-u/0reiTxzsDLuZjfPPfe9MRjcvm3a7UZ4sFlaY33lGw="
   [mod."go.opentelemetry.io/otel/exporters/prometheus"]
     version = "v0.70.0"
     hash = "sha256-7dc/wHa7NbrBdyjofO7QtMrUu9wKZLKwoDQzGrQNubM="
@@ -922,6 +922,9 @@ schema = 3
   [mod."go.opentelemetry.io/proto/otlp"]
     version = "v1.11.0"
     hash = "sha256-jBcVUiab9mWgLmPsrCYK7sC2j15AJ47QJM4prnqGGkE="
+  [mod."go.opentelemetry.io/proto/slim/otlp"]
+    version = "v1.11.1"
+    hash = "sha256-4+1a0Wa6goaulhgnTUpTWn2UC8YtMuyX3lPq19HrgPQ="
   [mod."go.uber.org/mock"]
     version = "v0.6.0"
     hash = "sha256-m11cxIbrvOowa6xj11AztzfFk86DwR6SNO1lStcKzvo="
