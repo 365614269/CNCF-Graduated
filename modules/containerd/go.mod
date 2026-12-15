@@ -33,7 +33,7 @@ require (
 	github.com/containerd/zfs/v2 v2.0.0 //gosocialcheck:trusted
 	github.com/containernetworking/cni v1.3.1
 	github.com/containernetworking/plugins v1.10.0
-	github.com/coreos/go-systemd/v22 v22.7.0
+	github.com/coreos/go-systemd/v22 v22.8.0
 	github.com/distribution/reference v0.6.0
 	github.com/docker/go-events v0.1.0 //gosocialcheck:trusted
 	github.com/docker/go-metrics v0.1.0 //gosocialcheck:trusted
@@ -48,7 +48,7 @@ require (
 	github.com/klauspost/compress v1.20.5
 	github.com/mdlayher/vsock v1.4.0
 	github.com/moby/locker v1.0.1 //gosocialcheck:trusted
-	github.com/moby/sys/mountinfo v0.7.3 //gosocialcheck:trusted
+	github.com/moby/sys/mountinfo v0.7.4 //gosocialcheck:trusted
 	github.com/moby/sys/signal v0.7.1 //gosocialcheck:trusted
 	github.com/moby/sys/symlink v0.3.0 //gosocialcheck:trusted
 	github.com/moby/sys/user v0.5.1 //gosocialcheck:trusted
@@ -79,7 +79,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0
 	golang.org/x/mod v0.43.0 //gosocialcheck:trusted
 	golang.org/x/sync v0.25.0 //gosocialcheck:trusted
-	golang.org/x/sys v0.50.0 //gosocialcheck:trusted
+	golang.org/x/sys v0.51.0 //gosocialcheck:trusted
 	golang.org/x/time v0.16.0 //gosocialcheck:trusted
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972
 	google.golang.org/grpc v1.85.0
