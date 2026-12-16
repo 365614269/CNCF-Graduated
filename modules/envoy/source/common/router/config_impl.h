@@ -913,7 +913,7 @@ public:
     return std::nullopt;
   }
   const UpgradeMap& upgradeMap() const override;
-  const EarlyDataPolicy& earlyDataPolicy() const override { return *early_data_policy_; }
+  const EarlyDataPolicy& earlyDataPolicy() const override;
 
   // Router::DirectResponseEntry
   std::string newUri(const Http::RequestHeaderMap& headers,
@@ -942,7 +942,7 @@ public:
   std::optional<bool> filterDisabled(absl::string_view config_name) const override;
   const RouteSpecificFilterConfig*
   mostSpecificPerFilterConfig(absl::string_view name) const override {
-    auto* config = per_filter_configs_->get(name);
+    auto* config = per_filter_configs_ != nullptr ? per_filter_configs_->get(name) : nullptr;
     return config ? config : vhost_->mostSpecificPerFilterConfig(name);
   }
   RouteSpecificFilterConfigs perFilterConfigs(absl::string_view) const override;
@@ -1191,7 +1191,7 @@ private:
 class PrefixRouteEntryImpl : public RouteEntryImplBase {
 public:
   // Router::PathMatchCriterion
-  const std::string& matcher() const override { return path_matcher_->stringRepresentation(); }
+  const std::string& matcher() const override { return prefix_; }
   PathMatchType matchType() const override { return PathMatchType::Prefix; }
 
   // Router::Matchable
@@ -1216,7 +1216,7 @@ public:
                        absl::Status& creation_status);
 
 private:
-  const Matchers::PathMatcherConstSharedPtr path_matcher_;
+  const std::string prefix_;
 };
 
 /**
@@ -1225,7 +1225,7 @@ private:
 class PathRouteEntryImpl : public RouteEntryImplBase {
 public:
   // Router::PathMatchCriterion
-  const std::string& matcher() const override { return path_matcher_->stringRepresentation(); }
+  const std::string& matcher() const override { return path_; }
   PathMatchType matchType() const override { return PathMatchType::Exact; }
 
   // Router::Matchable
@@ -1250,7 +1250,7 @@ public:
                      absl::Status& creation_status);
 
 private:
-  const Matchers::PathMatcherConstSharedPtr path_matcher_;
+  const std::string path_;
 };
 
 /**
@@ -1325,7 +1325,7 @@ public:
 class PathSeparatedPrefixRouteEntryImpl : public RouteEntryImplBase {
 public:
   // Router::PathMatchCriterion
-  const std::string& matcher() const override { return path_matcher_->stringRepresentation(); }
+  const std::string& matcher() const override { return path_separated_prefix_; }
   PathMatchType matchType() const override { return PathMatchType::PathSeparatedPrefix; }
 
   // Router::Matchable
@@ -1350,7 +1350,7 @@ public:
                                     Init::Manager& init_manager, absl::Status& creation_status);
 
 private:
-  const Matchers::PathMatcherConstSharedPtr path_matcher_;
+  const std::string path_separated_prefix_;
 };
 
 // Contextual information used to construct the route actions for a match tree.
@@ -1500,10 +1500,11 @@ public:
   }
 
   const RouteSpecificFilterConfig* perFilterConfig(absl::string_view name) const {
-    return per_filter_configs_->get(name);
+    return per_filter_configs_ != nullptr ? per_filter_configs_->get(name) : nullptr;
   }
   std::optional<bool> filterDisabled(absl::string_view config_name) const {
-    return per_filter_configs_->disabled(config_name);
+    return per_filter_configs_ != nullptr ? per_filter_configs_->disabled(config_name)
+                                          : std::nullopt;
   }
   RouteSpecifierSpan routeSpecifiers() const { return route_specifiers_; }
   Runtime::Loader& runtime() const { return loader_; }
