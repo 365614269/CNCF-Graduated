@@ -44,11 +44,6 @@ import (
 	dockerref "github.com/distribution/reference"
 )
 
-func init() {
-	typeurl.Register(&sandboxstore.Metadata{},
-		"github.com/containerd/cri/pkg/store/sandbox", "Metadata")
-}
-
 type CleanupErr struct {
 	error
 }
@@ -308,6 +303,7 @@ func (c *Controller) Start(ctx context.Context, id string) (cin sandbox.Controll
 	maps.Copy(labels, sandboxLabels)
 
 	cin.Labels = labels
+	cin.Attachments = c.sandboxAttachments(id, config)
 
 	spec, err = task.Spec(ctx)
 	if err != nil {
@@ -331,7 +327,7 @@ func (c *Controller) Start(ctx context.Context, id string) (cin sandbox.Controll
 
 func (c *Controller) Create(_ctx context.Context, info sandbox.Sandbox, opts ...sandbox.CreateOpt) error {
 	metadata := sandboxstore.Metadata{}
-	if err := info.GetExtension(MetadataKey, &metadata); err != nil {
+	if err := info.GetExtension(sandboxstore.MetadataKey, &metadata); err != nil {
 		return fmt.Errorf("failed to get sandbox %q metadata: %w", info.ID, err)
 	}
 	podSandbox := types.NewPodSandbox(info.ID, sandboxstore.Status{State: sandboxstore.StateUnknown})

@@ -20,20 +20,24 @@ import (
 	"context"
 	"testing"
 
+	apitypes "github.com/containerd/containerd/api/types"
 	containerd "github.com/containerd/containerd/v2/client"
 	"github.com/containerd/containerd/v2/core/sandbox"
-	"github.com/containerd/containerd/v2/internal/cri/server/podsandbox"
 	sstore "github.com/containerd/containerd/v2/internal/cri/store/sandbox"
 	"github.com/containerd/errdefs"
 	"github.com/containerd/typeurl/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
 )
 
 type fakeSandboxStore struct {
 	sandbox.Store
+	// Get returns sandbox, or an empty sandbox when it is nil.
+	sandbox        *sandbox.Sandbox
 	updatedSandbox *sandbox.Sandbox
+	updatedFields  []string
 	getErr         error
 	updateErr      error
 }
@@ -50,14 +54,18 @@ func (f *fakeSandboxStore) Get(_ context.Context, id string) (sandbox.Sandbox, e
 	if f.getErr != nil {
 		return sandbox.Sandbox{}, f.getErr
 	}
+	if f.sandbox != nil {
+		return *f.sandbox, nil
+	}
 	return sandbox.Sandbox{ID: id, Extensions: map[string]typeurl.Any{}}, nil
 }
 
-func (f *fakeSandboxStore) Update(_ context.Context, sb sandbox.Sandbox, _ ...string) (sandbox.Sandbox, error) {
+func (f *fakeSandboxStore) Update(_ context.Context, sb sandbox.Sandbox, fields ...string) (sandbox.Sandbox, error) {
 	if f.updateErr != nil {
 		return sandbox.Sandbox{}, f.updateErr
 	}
 	f.updatedSandbox = &sb
+	f.updatedFields = fields
 	return sb, nil
 }
 
@@ -168,10 +176,10 @@ func TestUpdatePodSandboxResources(t *testing.T) {
 
 		// Assert core store was updated with correct extensions.
 		require.NotNil(t, fakeStore.updatedSandbox)
-		ext, ok := fakeStore.updatedSandbox.Extensions[podsandbox.UpdatedResourcesKey]
+		ext, ok := fakeStore.updatedSandbox.Extensions[sstore.UpdatedResourcesKey]
 		require.True(t, ok, "expected UpdatedResourcesKey in extensions")
 
-		var updatedRes podsandbox.UpdatedResources
+		var updatedRes sstore.UpdatedResources
 		err = typeurl.UnmarshalTo(ext, &updatedRes)
 		require.NoError(t, err)
 
@@ -179,6 +187,41 @@ func TestUpdatePodSandboxResources(t *testing.T) {
 		require.NotNil(t, updatedRes.Resources)
 		assert.Equal(t, int64(100), updatedRes.Overhead.MemoryLimitInBytes)
 		assert.Equal(t, int64(200), updatedRes.Resources.CpuQuota)
+
+		// A sandbox without a config does not get one.
+		assert.Nil(t, fakeStore.updatedSandbox.Config)
+		assert.Equal(t, []string{"extensions"}, fakeStore.updatedFields)
+	})
+
+	t.Run("updates the resources of the sandbox config", func(t *testing.T) {
+		oldLimit := uint64(1 << 20)
+		fakeStore := &fakeSandboxStore{sandbox: &sandbox.Sandbox{
+			ID:         "test-sandbox-id",
+			Extensions: map[string]typeurl.Any{},
+			Config: &apitypes.SandboxConfig{
+				Hostname:  "pod",
+				Resources: &apitypes.SandboxConfig_Resources{MemoryLimitBytes: &oldLimit},
+			},
+		}}
+		c := newTestCRIService(func(service *criService) {
+			client, _ := containerd.New("", containerd.WithServices(containerd.WithSandboxStore(fakeStore)))
+			service.client = client
+		})
+		c.sandboxStore.Add(sstore.NewSandbox(mySandbox, sstore.Status{}))
+
+		_, err := c.UpdatePodSandboxResources(context.Background(), &runtime.UpdatePodSandboxResourcesRequest{
+			PodSandboxId: "test-sandbox-id",
+			Resources:    &runtime.LinuxContainerResources{CpuQuota: 50000, CpuPeriod: 100000},
+		})
+		require.NoError(t, err)
+
+		cpuLimit := uint64(500)
+		require.NotNil(t, fakeStore.updatedSandbox)
+		assert.True(t, proto.Equal(&apitypes.SandboxConfig{
+			Hostname:  "pod",
+			Resources: &apitypes.SandboxConfig_Resources{CpuLimitMillis: &cpuLimit},
+		}, fakeStore.updatedSandbox.Config), "got %v", fakeStore.updatedSandbox.Config)
+		assert.Equal(t, []string{"extensions", "config"}, fakeStore.updatedFields)
 	})
 
 	t.Run("success fallback when sandbox controller does not implement update", func(t *testing.T) {

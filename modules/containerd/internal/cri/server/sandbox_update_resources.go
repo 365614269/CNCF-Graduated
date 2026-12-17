@@ -22,7 +22,6 @@ import (
 
 	runtime "k8s.io/cri-api/pkg/apis/runtime/v1"
 
-	"github.com/containerd/containerd/v2/internal/cri/server/podsandbox"
 	sstore "github.com/containerd/containerd/v2/internal/cri/store/sandbox"
 	"github.com/containerd/containerd/v2/pkg/tracing"
 	"github.com/containerd/errdefs"
@@ -65,17 +64,26 @@ func (c *criService) UpdatePodSandboxResources(ctx context.Context, r *runtime.U
 		return nil, fmt.Errorf("failed to get sandbox %s from sandbox store: %w", sandbox.ID, err)
 	}
 
-	updatedRes := podsandbox.UpdatedResources{
+	updatedRes := sstore.UpdatedResources{
 		Overhead:  overhead,
 		Resources: resources,
 	}
-	if err := sandboxInfo.AddExtension(podsandbox.UpdatedResourcesKey, &updatedRes); err != nil {
+	if err := sandboxInfo.AddExtension(sstore.UpdatedResourcesKey, &updatedRes); err != nil {
 		return nil, fmt.Errorf("failed to add updated sandbox resources extension: %w", err)
 	}
-	if _, err := c.client.SandboxStore().Update(ctx, sandboxInfo, "extensions"); err != nil {
+	fields := []string{"extensions"}
+	// A sandbox that was created before an upgrade of containerd does not have
+	// a config.
+	if sandboxInfo.Config != nil {
+		sandboxInfo.Config.Resources = sandboxResources(resources)
+		fields = append(fields, "config")
+	}
+	if _, err := c.client.SandboxStore().Update(ctx, sandboxInfo, fields...); err != nil {
 		return nil, fmt.Errorf("failed to update sandbox %s in core store: %w", sandbox.ID, err)
 	}
 
+	// TODO: include "config" when the shim advertises
+	// CAPABILITY_SANDBOX_CONFIG.
 	if err := c.sandboxService.UpdateSandbox(ctx, sandboxInfo.Sandboxer, sandboxInfo.ID, sandboxInfo, "extensions"); err != nil {
 		// Tolerate these errors for older sandbox controllers that may not support this yet.
 		if !errdefs.IsNotImplemented(err) {
