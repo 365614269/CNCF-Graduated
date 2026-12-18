@@ -411,7 +411,7 @@ github.com/grpc-ecosystem/go-grpc-middleware/v2/interceptors
 github.com/grpc-ecosystem/grpc-gateway/v2/internal/httprule
 github.com/grpc-ecosystem/grpc-gateway/v2/runtime
 github.com/grpc-ecosystem/grpc-gateway/v2/utilities
-# github.com/intel/goresctrl v0.13.0
+# github.com/intel/goresctrl v0.14.0
 ## explicit; go 1.25.0
 github.com/intel/goresctrl/pkg/blockio
 github.com/intel/goresctrl/pkg/kubernetes
@@ -588,7 +588,7 @@ github.com/tetratelabs/wazero/internal/wasm/binary
 github.com/tetratelabs/wazero/internal/wasmdebug
 github.com/tetratelabs/wazero/internal/wasmruntime
 github.com/tetratelabs/wazero/sys
-# github.com/urfave/cli-docs/v3 v3.1.0
+# github.com/urfave/cli-docs/v3 v3.2.0
 ## explicit; go 1.24.4
 github.com/urfave/cli-docs/v3
 # github.com/urfave/cli/v3 v3.11.0
