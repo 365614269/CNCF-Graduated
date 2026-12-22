@@ -157,6 +157,7 @@ RUNTIME_GUARD(envoy_reloadable_features_http1_allow_query_method);
 RUNTIME_GUARD(envoy_reloadable_features_http1_skip_delayed_close_on_idle_drain);
 RUNTIME_GUARD(envoy_reloadable_features_http1_synthesize_websocket_key);
 RUNTIME_GUARD(envoy_reloadable_features_http2_discard_host_header);
+RUNTIME_GUARD(envoy_reloadable_features_http2_exclude_upstream_local_resets_from_control_flood);
 RUNTIME_GUARD(envoy_reloadable_features_http2_fix_goaway_loadshed_point);
 RUNTIME_GUARD(envoy_reloadable_features_http2_flood_protection_active_streams);
 RUNTIME_GUARD(envoy_reloadable_features_http2_include_cookies_in_limits);
@@ -509,6 +510,10 @@ FALSE_RUNTIME_GUARD(envoy_reloadable_features_odcds_missing_cluster_cache);
 // TODO(ggreenway): flip to true once the order of key preference is configurable and QUIC passes
 // the ClientHello to certificate selection. See https://github.com/envoyproxy/envoy/issues/49895.
 FALSE_RUNTIME_GUARD(envoy_reloadable_features_tls_certificate_key_preference);
+
+// When enabled, Envoy Mobile restarts the DNS cache when the default network becomes available
+// again.
+FALSE_RUNTIME_GUARD(envoy_reloadable_features_mobile_restart_dns_cache_on_network_available);
 
 // Block of non-boolean flags. Use of int flags is deprecated. Do not add more.
 ABSL_FLAG(uint64_t, re2_max_program_size_error_level, 100, ""); // NOLINT
