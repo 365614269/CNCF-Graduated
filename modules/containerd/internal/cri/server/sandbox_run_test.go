@@ -23,6 +23,7 @@ import (
 	goruntime "runtime"
 	"testing"
 
+	apitypes "github.com/containerd/containerd/api/types"
 	"github.com/containerd/errdefs"
 	"github.com/containerd/go-cni"
 	"github.com/containerd/typeurl/v2"
@@ -262,6 +263,22 @@ func TestRunPodSandboxCgroupnsOptions(t *testing.T) {
 	}
 }
 
+func TestRunPodSandboxTargetPIDNamespace(t *testing.T) {
+	c := newTestCRIService()
+	_, err := c.RunPodSandbox(context.Background(), &runtime.RunPodSandboxRequest{
+		Config: &runtime.PodSandboxConfig{
+			Metadata: &runtime.PodSandboxMetadata{Name: "name", Uid: "uid", Namespace: "ns"},
+			Linux: &runtime.LinuxPodSandboxConfig{
+				SecurityContext: &runtime.LinuxSandboxSecurityContext{
+					NamespaceOptions: &runtime.NamespaceOption{Pid: runtime.NamespaceMode_TARGET},
+				},
+			},
+		},
+	})
+	require.ErrorIs(t, err, errdefs.ErrInvalidArgument)
+	assert.ErrorContains(t, err, "unsupported PID namespace mode")
+}
+
 func TestRunPodSandboxNetworkIsolation(t *testing.T) {
 	for _, test := range []struct {
 		name        string
@@ -418,6 +435,12 @@ func TestSandboxAnnotations(t *testing.T) {
 			require.NotNil(t, service.createOpts.Options)
 			require.NoError(t, typeurl.UnmarshalTo(service.createOpts.Options, &podConfig))
 			assert.Equal(t, original, podConfig.Annotations)
+
+			if goruntime.GOOS == "linux" {
+				var runcConfig apitypes.RuncSandboxConfig
+				require.NoError(t, service.created.GetExtension(runcSandboxConfigKey, &runcConfig))
+				assert.NotNil(t, runcConfig.OomScoreAdj)
+			}
 		})
 	}
 }

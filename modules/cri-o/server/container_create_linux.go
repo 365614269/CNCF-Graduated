@@ -500,20 +500,12 @@ func (s *Server) addOCIBindMounts(
 	}
 
 	if _, mountSys := mountSet["/sys"]; !mountSys {
-		m := rspec.Mount{
-			Destination: cgroupSysFsPath,
-			Type:        "cgroup",
-			Source:      "cgroup",
-			Options:     []string{"nosuid", "noexec", "nodev", "relatime"},
-		}
-
+		accessOption := "ro"
 		if cgroup2RW {
-			m.Options = append(m.Options, "rw")
-		} else {
-			m.Options = append(m.Options, "ro")
+			accessOption = "rw"
 		}
 
-		specgen.AddMount(m)
+		specgen.AddMount(cgroupMount(accessOption))
 	}
 
 	return volumes, ociMounts, safeMounts, nil
@@ -576,6 +568,8 @@ func (s *Server) mountArtifact(
 		return nil, err
 	}
 
+	artifactID := artifact.Digest().Encoded()
+
 	for _, path := range paths {
 		dest, err := securejoin.SecureJoin(m.GetContainerPath(), path.Name)
 		if err != nil {
@@ -600,7 +594,8 @@ func (s *Server) mountArtifact(
 			RecursiveReadOnly: m.GetRecursiveReadOnly(),
 			Propagation:       m.GetPropagation(),
 			SelinuxRelabel:    m.GetSelinuxRelabel(),
-			Image:             &types.ImageSpec{Image: artifact.Digest().Encoded()},
+			// ImageRef mirrors what PullImage returns for the artifact.
+			Image: &types.ImageSpec{Image: artifactID, ImageRef: artifactID},
 		})
 
 		specgen.AddMount(rspec.Mount{
@@ -790,7 +785,8 @@ func (s *Server) mountImage(
 		RecursiveReadOnly: m.GetRecursiveReadOnly(),
 		Propagation:       m.GetPropagation(),
 		SelinuxRelabel:    m.GetSelinuxRelabel(),
-		Image:             &types.ImageSpec{Image: imageID},
+		// ImageRef mirrors the image ID that PullImage returns for the image.
+		Image: &types.ImageSpec{Image: imageID, ImageRef: imageID},
 	}, safeMount, nil
 }
 
@@ -1228,12 +1224,7 @@ func addSysfsMounts(
 					Source:      "sysfs",
 					Options:     []string{"nosuid", "noexec", "nodev", "ro"},
 				})
-				ctr.SpecAddMount(rspec.Mount{
-					Destination: cgroupSysFsPath,
-					Type:        "cgroup",
-					Source:      "cgroup",
-					Options:     []string{"nosuid", "noexec", "nodev", "relatime", "ro"},
-				})
+				ctr.SpecAddMount(cgroupMount("ro"))
 			}
 		}
 	}
