@@ -1,4 +1,7 @@
-{{ $_hugo_config := `{ "version": 1 }` -}}
+{{/* Copied from Docsy 0.19.0 (layouts/_shortcodes/blocks/cover.html). Changes,
+   to re-apply when re-syncing this file on a Docsy bump:
+   1. The background is a <picture> element instead of an inline <style>.
+   2. The logo is hidden from screen readers, because the title follows it. */ -}}
 {{ $blockID := printf "td-cover-block-%d" .Ordinal -}}
 {{ $promo_image := (.Page.Resources.ByType "image").GetMatch "**background*" -}}
 {{ $logo_image := (.Page.Resources.ByType "image").GetMatch "**logo*" -}}
@@ -29,14 +32,21 @@
   <div class="col-12">
     <div class="container td-overlay__inner">
       <div class="text-center">
-        {{ with .Get "title" }}<h1 class="display-1 mt-0 mt-md-5 pb-4">{{ $title := . }}{{ with $logo_image }}{{ $logo_image_resized := (.Fit (printf "70x70 %s" $logo_anchor)) }}<img class="td-cover-logo" src="{{ $logo_image_resized.RelPermalink }}" alt="" aria-hidden="true">{{ end }}{{ $title | html }}</h1>{{ end }}
-        {{ with .Get "subtitle" }}<p class="display-2 text-uppercase mb-0">{{ . | html }}</p>{{ end }}
+        {{ with .Get "title" -}}
+          <h1 class="display-1 mt-0 mt-md-5 pb-4">
+            {{- $title := . -}}
+            {{ with $logo_image -}}
+              {{ $logo_image_resized := (.Fit (printf "70x70 %s" $logo_anchor)) -}}
+              <img class="td-cover-logo" src="{{ $logo_image_resized.RelPermalink }}" alt="" aria-hidden="true">
+            {{- end -}}
+            {{ $title | html -}}
+          </h1>
+        {{ end -}}
+        {{ with .Get "subtitle" -}}
+          <p class="display-2 text-uppercase mb-0">{{ . | html }}</p>
+        {{ end -}}
         <div class="pt-3 lead">
-          {{ if eq .Page.File.Ext "md" }}
-              {{ .Inner | markdownify }}
-          {{ else }}
-              {{ .Inner | htmlUnescape | safeHTML }}
-          {{ end }}
+          {{ .Inner -}}
         </div>
       </div>
     </div>

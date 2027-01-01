@@ -3,6 +3,18 @@
   "extends": ["config:recommended", ":gitSignOff"],
   "labels": ["changelog:dependencies"],
   "suppressNotifications": ["prEditedNotification"],
+  "customManagers": [
+    {
+      "description": "Hugo comes from its GitHub releases and is not an npm dependency",
+      "customType": "regex",
+      "managerFilePatterns": ["/^package\\.json$/"],
+      "matchStrings": ["\"hugo\": \"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "hugo",
+      "packageNameTemplate": "gohugoio/hugo",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": ["github-actions"],
@@ -10,13 +22,18 @@
     },
     {
       "groupName": "disable patches",
-      "matchManagers": ["github-actions", "npm"],
+      "matchManagers": ["github-actions", "npm", "custom.regex"],
       "matchUpdateTypes": ["patch", "digest"],
       "enabled": false
     },
     {
       "groupName": "playwright",
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"]
+    },
+    {
+      "description": "sass-embedded 2.x cannot compile the Bootstrap version that Docsy uses",
+      "matchPackageNames": ["sass-embedded"],
+      "allowedVersions": "<2"
     }
   ]
 }
