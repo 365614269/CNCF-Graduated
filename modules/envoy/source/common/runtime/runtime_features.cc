@@ -65,6 +65,11 @@ RUNTIME_GUARD(envoy_reloadable_features_dfp_cluster_coalesce_host_updates);
 RUNTIME_GUARD(envoy_reloadable_features_direct_local_reply_flush_saved_response_metadata);
 RUNTIME_GUARD(envoy_reloadable_features_disallow_quic_client_udp_mmsg);
 RUNTIME_GUARD(envoy_reloadable_features_disallow_redirect_prefix_rewrite_with_path_match_policy);
+// When enabled, which is the default, an HTTP dynamic module's TLS connection string attribute,
+// such as the peer certificate subject, reads as absent when its value is empty, as it already
+// does for every other dynamic module category. Disable to restore the previous behavior, in which
+// the attribute was reported present with an empty value.
+RUNTIME_GUARD(envoy_reloadable_features_dynamic_modules_http_empty_ssl_attribute_absent);
 // When enabled, which is the default, a load of a dynamic module that is already loaded runs its
 // envoy_dynamic_module_on_program_init again if it failed before, for example on a module that
 // do_not_close keeps loaded. Disable to restore the previous behavior, in which such a load skips
@@ -79,6 +84,10 @@ RUNTIME_GUARD(envoy_reloadable_features_dynamic_modules_rtld_now);
 // changes nothing, so it never turns a header-only request or response into one with an empty body.
 // Disable to restore the previous behavior, in which such an append created an empty buffered body.
 RUNTIME_GUARD(envoy_reloadable_features_dynamic_modules_skip_empty_buffered_append);
+// When enabled, which is the default, a UDP listener dynamic module's send_datagram returns false
+// when the listener's packet writer reports a failed or blocked send. Disable to restore the
+// previous behavior, in which it returned true once the datagram reached the writer.
+RUNTIME_GUARD(envoy_reloadable_features_dynamic_modules_udp_send_datagram_result);
 // When enabled, the filter factory of an ECDS HTTP filter uses the stats prefix of its parent
 // (e.g. "http.<stat_prefix>.") rather than "extension_config_discovery.<type>.<name>.".
 RUNTIME_GUARD(envoy_reloadable_features_ecds_filter_use_parent_stats_prefix);

@@ -3671,7 +3671,9 @@ void envoy_dynamic_module_callback_http_clear_route_cache(
 /**
  * envoy_dynamic_module_callback_http_filter_get_attribute_string is called by the module to get
  * the string attribute value. If the attribute is not accessible or the
- * value is not a string, this returns false.
+ * value is not a string, this returns false. A TLS connection attribute whose value is empty, such
+ * as the peer certificate subject on a connection whose peer sent no certificate, is not accessible
+ * either, so this returns false for it.
  *
  * @param filter_envoy_ptr is the pointer to the DynamicModuleHttpFilter object of the
  * corresponding HTTP filter.
@@ -5701,7 +5703,9 @@ bool envoy_dynamic_module_callback_network_filter_get_ssl_dns_sans(
  *
  * @param filter_envoy_ptr is the pointer to the DynamicModuleNetworkFilter object.
  * @param result_out is the output buffer where the subject owned by Envoy will be stored.
- * @return true if SSL is available, false otherwise.
+ * @return true if SSL is available, false otherwise. On a TLS connection whose peer sent no
+ * certificate, or before the TLS handshake completes, it returns true with an empty subject, so a
+ * true return does not mean the peer presented a certificate.
  */
 ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
 bool envoy_dynamic_module_callback_network_filter_get_ssl_subject(
@@ -8735,7 +8739,12 @@ bool envoy_dynamic_module_callback_udp_listener_filter_get_local_address(
  * envoy_dynamic_module_callback_udp_listener_filter_send_datagram is called by the module to
  * send a datagram.
  *
- * @return true if the datagram was sent, false otherwise.
+ * @return true if the listener's packet writer accepted the datagram. It returns false when the
+ * peer address cannot be parsed, when no peer or local address is known, or when the writer
+ * reports a failed or blocked send, which drops the datagram. After a blocked send the writer stays
+ * blocked until the socket is writable again, so the module should not send any datagram at
+ * once. A writer that batches datagrams reports success for one it only queued, so true does not
+ * prove the datagram was sent.
  */
 ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
 bool envoy_dynamic_module_callback_udp_listener_filter_send_datagram(
@@ -9452,7 +9461,11 @@ bool envoy_dynamic_module_callback_access_logger_get_downstream_direct_local_add
     envoy_dynamic_module_type_envoy_buffer* address_out, uint32_t* port_out);
 
 /**
- * Get the upstream remote address (backend).
+ * Get the upstream remote address (backend), the remote address that the upstream connection
+ * reached, as %UPSTREAM_REMOTE_ADDRESS% reads it. This can differ from the selected host's
+ * address, which envoy_dynamic_module_callback_access_logger_get_attribute_string returns for
+ * envoy_dynamic_module_type_attribute_id_UpstreamAddress, and it is absent when none was recorded,
+ * as after a failed connect.
  *
  * @param logger_envoy_ptr is the pointer to the log context.
  * @param address_out is the output buffer for the IP address string.
@@ -10081,11 +10094,14 @@ bool envoy_dynamic_module_callback_access_logger_get_dynamic_metadata_bool(
     envoy_dynamic_module_type_module_buffer path, bool* result);
 
 /**
- * Get a value from filter state by key.
+ * Get a value from filter state by key. A bytes value, such as one that
+ * envoy_dynamic_module_callback_http_set_filter_state_bytes sets, is returned as stored, and any
+ * other object as its serialized string. An object that cannot be serialized reads false.
  *
  * @param logger_envoy_ptr is the pointer to the log context.
  * @param key is the filter state key.
- * @param result is the output buffer (serialized representation).
+ * @param result is the output buffer (serialized representation), owned by Envoy and valid until
+ * the log callback returns.
  * @return true if value exists, false otherwise.
  */
 ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
@@ -10185,8 +10201,8 @@ bool envoy_dynamic_module_callback_access_logger_get_local_reply_body(
  * Get the trace ID from the active span.
  *
  * @param logger_envoy_ptr is the pointer to the log context.
- * @param result is the output buffer.
- * @return true if trace ID is available, false otherwise.
+ * @param result is the output buffer, owned by Envoy and valid until the log callback returns.
+ * @return true if the log has an active span with a non-empty trace ID, false otherwise.
  */
 ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
 bool envoy_dynamic_module_callback_access_logger_get_trace_id(
@@ -10197,8 +10213,8 @@ bool envoy_dynamic_module_callback_access_logger_get_trace_id(
  * Get the span ID from the active span.
  *
  * @param logger_envoy_ptr is the pointer to the log context.
- * @param result is the output buffer.
- * @return true if span ID is available, false otherwise.
+ * @param result is the output buffer, owned by Envoy and valid until the log callback returns.
+ * @return true if the log has an active span with a non-empty span ID, false otherwise.
  */
 ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
 bool envoy_dynamic_module_callback_access_logger_get_span_id(
@@ -15720,7 +15736,10 @@ uint32_t envoy_dynamic_module_callback_lb_context_get_host_selection_retry_count
  * envoy_dynamic_module_callback_lb_context_should_select_another_host checks whether the
  * load balancer should reject the given host and retry selection. This is used during retries
  * to avoid selecting hosts that were already attempted. The host is identified by priority
- * and index within all hosts at that priority.
+ * and index within all hosts at that priority. This is not the index that
+ * envoy_dynamic_module_on_lb_choose_host returns, which is within the healthy hosts, so a module
+ * that checks the host it is about to return uses
+ * envoy_dynamic_module_callback_lb_context_should_select_another_healthy_host instead.
  *
  * @param lb_envoy_ptr is the pointer to the Envoy load balancer object.
  * @param context_envoy_ptr is the pointer to the LoadBalancerContext.
@@ -15730,6 +15749,28 @@ uint32_t envoy_dynamic_module_callback_lb_context_get_host_selection_retry_count
  */
 ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
 bool envoy_dynamic_module_callback_lb_context_should_select_another_host(
+    envoy_dynamic_module_type_lb_envoy_ptr lb_envoy_ptr,
+    envoy_dynamic_module_type_lb_context_envoy_ptr context_envoy_ptr, uint32_t priority,
+    size_t index);
+
+/**
+ * envoy_dynamic_module_callback_lb_context_should_select_another_healthy_host checks whether the
+ * load balancer should reject the given host and retry selection, as
+ * envoy_dynamic_module_callback_lb_context_should_select_another_host does, for a host identified
+ * by priority and index within the healthy hosts at that priority. This is the index that
+ * envoy_dynamic_module_on_lb_choose_host returns, so a module that bounds its retry loop with
+ * envoy_dynamic_module_callback_lb_context_get_host_selection_retry_count passes the priority and
+ * index it is about to return.
+ *
+ * @param lb_envoy_ptr is the pointer to the Envoy load balancer object.
+ * @param context_envoy_ptr is the pointer to the LoadBalancerContext.
+ * @param priority is the priority level.
+ * @param index is the index of the host within the healthy hosts at the given priority.
+ * @return true if the host should be rejected and selection retried, false otherwise, including
+ * when a pointer is null or the priority or index is out of range.
+ */
+ENVOY_DYNAMIC_MODULE_CALLBACK_EXPORT
+bool envoy_dynamic_module_callback_lb_context_should_select_another_healthy_host(
     envoy_dynamic_module_type_lb_envoy_ptr lb_envoy_ptr,
     envoy_dynamic_module_type_lb_context_envoy_ptr context_envoy_ptr, uint32_t priority,
     size_t index);
